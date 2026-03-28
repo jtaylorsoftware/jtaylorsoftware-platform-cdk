@@ -1,0 +1,14 @@
+[Unit]
+Description=QuizApp API via Docker Compose
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/quizapp
+ExecStart=/usr/local/bin/deploy-quizapp.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

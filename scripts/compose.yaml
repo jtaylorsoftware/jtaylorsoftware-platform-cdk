@@ -1,0 +1,13 @@
+services:
+  quizapp-api:
+    image: ghcr.io/jtaylorsoftware/quizapp-api:latest
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+    env_file:
+      - .env
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
