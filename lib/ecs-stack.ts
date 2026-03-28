@@ -4,10 +4,12 @@ import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
-import { Duration, Stack, StackProps } from 'aws-cdk-lib';
+import { Duration, Stack, StackProps, Tags } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import { AppConfig } from './app-config';
 
 export interface EcsStackProps extends StackProps {
+  appConfig: AppConfig;
   vpc: ec2.Vpc;
   ecsHostSecurityGroup: ec2.SecurityGroup;
   targetGroup: elbv2.ApplicationTargetGroup;
@@ -65,15 +67,21 @@ export class EcsStack extends Stack {
 
     const taskDefinition = new ecs.Ec2TaskDefinition(this, 'TaskDef');
 
-    const appSecrets = secretsmanager.Secret.fromSecretNameV2(this, 'AppSecrets', 'QuizappApiSecrets');
+    const appSecrets = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      'AppSecrets',
+      props.appConfig.secretName
+    );
 
     taskDefinition.addContainer('QuizAppApi', {
-      image: ecs.ContainerImage.fromRegistry('ghcr.io/jtaylorsoftware/quizapp-api:2.3.0'),
+      image: ecs.ContainerImage.fromRegistry(
+        `ghcr.io/jtaylorsoftware/quizapp-api:${props.appConfig.imageTag}`
+      ),
       memoryReservationMiB: 256,
       portMappings: [{ containerPort: 8080 }],
       logging: ecs.LogDrivers.awsLogs({ streamPrefix: 'quizapp-api' }),
       environment: {
-        ALLOWED_ORIGIN: 'https://quiznow.jtaylorsoftware.com',
+        ALLOWED_ORIGIN: props.appConfig.allowedOrigin,
       },
       secrets: {
         JWT_SECRET: ecs.Secret.fromSecretsManager(appSecrets, 'JWT_SECRET'),
@@ -84,7 +92,7 @@ export class EcsStack extends Stack {
     this.service = new ecs.Ec2Service(this, 'EC2Service', {
       cluster: this.cluster,
       taskDefinition,
-      desiredCount: 2,
+      desiredCount: props.appConfig.desiredCount,
       minHealthyPercent: 50,
       maxHealthyPercent: 200,
       placementConstraints: [ecs.PlacementConstraint.distinctInstances()],

@@ -1,8 +1,10 @@
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
-import { Stack, StackProps } from 'aws-cdk-lib';
+import { Stack, StackProps, Tags } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
+import { AppConfig } from './app-config';
 
 export interface NetworkingStackProps extends StackProps {
+  appConfig: AppConfig;
 }
 
 export class NetworkingStack extends Stack {
@@ -10,7 +12,7 @@ export class NetworkingStack extends Stack {
   public readonly albSecurityGroup: ec2.SecurityGroup;
   public readonly ecsHostSecurityGroup: ec2.SecurityGroup;
 
-  constructor(scope: Construct, id: string, props?: NetworkingStackProps) {
+  constructor(scope: Construct, id: string, props: NetworkingStackProps) {
     super(scope, id, props);
 
     const azs = ['us-west-2a', 'us-west-2b'];

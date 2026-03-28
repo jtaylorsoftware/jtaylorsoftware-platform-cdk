@@ -1,14 +1,16 @@
 import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
+import { APP_CONFIGS } from '../lib/app-config';
 import { NetworkingStack } from '../lib/networking-stack';
 import { AlbStack } from '../lib/alb-stack';
 import { EcsStack } from '../lib/ecs-stack';
 
 const env = { account: '000000000000', region: 'us-west-2' };
+const appConfig = APP_CONFIGS.prod;
 
 describe('NetworkingStack', () => {
   const app = new cdk.App();
-  const stack = new NetworkingStack(app, 'TestNetworking', { env });
+  const stack = new NetworkingStack(app, 'TestNetworking', { env, appConfig });
   const template = Template.fromStack(stack);
 
   test('creates a VPC', () => {
@@ -39,9 +41,10 @@ describe('NetworkingStack', () => {
 
 describe('AlbStack', () => {
   const app = new cdk.App();
-  const networking = new NetworkingStack(app, 'TestNetworking', { env });
+  const networking = new NetworkingStack(app, 'TestNetworking', { env, appConfig });
   const stack = new AlbStack(app, 'TestAlb', {
     env,
+    appConfig,
     vpc: networking.vpc,
     albSecurityGroup: networking.albSecurityGroup,
   });
@@ -72,14 +75,16 @@ describe('AlbStack', () => {
 
 describe('EcsStack', () => {
   const app = new cdk.App();
-  const networking = new NetworkingStack(app, 'TestNetworking', { env });
+  const networking = new NetworkingStack(app, 'TestNetworking', { env, appConfig });
   const albStack = new AlbStack(app, 'TestAlb', {
     env,
+    appConfig,
     vpc: networking.vpc,
     albSecurityGroup: networking.albSecurityGroup,
   });
   const stack = new EcsStack(app, 'TestEcs', {
     env,
+    appConfig,
     vpc: networking.vpc,
     ecsHostSecurityGroup: networking.ecsHostSecurityGroup,
     targetGroup: albStack.targetGroup,
@@ -102,7 +107,7 @@ describe('EcsStack', () => {
   test('creates ECS service with safe rolling deployment settings', () => {
     template.resourceCountIs('AWS::ECS::Service', 1);
     template.hasResourceProperties('AWS::ECS::Service', {
-      DesiredCount: 2,
+      DesiredCount: appConfig.desiredCount,
       DeploymentConfiguration: {
         MinimumHealthyPercent: 50,
         MaximumPercent: 200,
@@ -120,7 +125,7 @@ describe('EcsStack', () => {
     template.hasResourceProperties('AWS::ECS::TaskDefinition', {
       ContainerDefinitions: [
         {
-          Image: 'ghcr.io/jtaylorsoftware/quizapp-api:2.3.0',
+          Image: `ghcr.io/jtaylorsoftware/quizapp-api:${appConfig.imageTag}`,
           MemoryReservation: 256,
           PortMappings: [{ ContainerPort: 8080, Protocol: 'tcp' }],
         },
