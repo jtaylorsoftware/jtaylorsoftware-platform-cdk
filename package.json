@@ -1,8 +1,8 @@
 {
-  "name": "aws-cdk-quizapp",
+  "name": "quizapp",
   "version": "0.1.0",
   "bin": {
-    "aws-cdk-quizapp": "bin/aws-cdk-quizapp.js"
+    "quizapp": "bin/quizapp.js"
   },
   "scripts": {
     "build": "tsc",

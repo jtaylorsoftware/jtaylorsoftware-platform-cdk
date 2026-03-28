@@ -1,5 +1,5 @@
 {
-  "app": "npx ts-node --prefer-ts-exts bin/aws-cdk-quizapp.ts",
+  "app": "npx ts-node --prefer-ts-exts bin/quizapp.ts",
   "watch": {
     "include": [
       "**"
