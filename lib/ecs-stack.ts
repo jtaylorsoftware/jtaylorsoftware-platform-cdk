@@ -40,7 +40,7 @@ export class EcsStack extends Stack {
 
     const launchTemplate = new ec2.LaunchTemplate(this, 'AsgLaunchTemplate', {
       instanceType: new ec2.InstanceType('t3.small'),
-      machineImage: ecs.EcsOptimizedImage.amazonLinux2(),
+      machineImage: ecs.EcsOptimizedImage.amazonLinux2023(),
       role: ecsInstanceRole,
       userData: ec2.UserData.forLinux(),
       securityGroup: props.ecsHostSecurityGroup,
