@@ -15,7 +15,6 @@ export class AlbStack extends Stack {
   public readonly loadBalancer: elbv2.ApplicationLoadBalancer;
   public readonly listener: elbv2.ApplicationListener;
   public readonly targetGroup: elbv2.ApplicationTargetGroup;
-  public readonly vpcOrigin: cloudfront.VpcOrigin;
 
   constructor(scope: Construct, id: string, props: AlbStackProps) {
     super(scope, id, props);
@@ -28,7 +27,7 @@ export class AlbStack extends Stack {
 
     this.listener = this.loadBalancer.addListener('AppListener', {
       port: 80,
-      open: false,
+      open: props.appConfig.stage === 'dev', // Open to all in dev, restrict in prod
     });
 
     this.targetGroup = new elbv2.ApplicationTargetGroup(this, 'TargetGroup', {
@@ -38,22 +37,6 @@ export class AlbStack extends Stack {
 
     this.listener.addTargetGroups('ForwardToEcs', {
       targetGroups: [this.targetGroup],
-    });
-
-    this.vpcOrigin = new cloudfront.VpcOrigin(this, 'CloudFrontVpcOrigin', {
-      endpoint: cloudfront.VpcOriginEndpoint.applicationLoadBalancer(this.loadBalancer),
-      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
-      httpPort: 80,
-    });
-
-    new CfnOutput(this, 'CloudFrontVpcOriginId', {
-      value: this.vpcOrigin.vpcOriginId,
-      description: 'Use this VPC Origin ID in your existing CloudFront distribution origin settings.',
-    });
-
-    new CfnOutput(this, 'CloudFrontVpcOriginArn', {
-      value: this.vpcOrigin.vpcOriginArn,
-      description: 'CloudFront VPC Origin ARN associated with the private ALB endpoint.',
     });
   }
 }

@@ -2,7 +2,6 @@ export type AppEnvironment = 'dev' | 'prod';
 
 export interface AppConfig {
   stage: AppEnvironment;
-  desiredCount: number;
   imageTag: string;
   allowedOrigin: string;
   secretName: string;
@@ -11,14 +10,12 @@ export interface AppConfig {
 export const APP_CONFIGS: Record<AppEnvironment, AppConfig> = {
   dev: {
     stage: 'dev',
-    desiredCount: 1,
-    imageTag: 'latest',
-    allowedOrigin: 'http://localhost:3000',
+    imageTag: '2.3.0',
+    allowedOrigin: '*',
     secretName: 'QuizappApiSecretsDev',
   },
   prod: {
     stage: 'prod',
-    desiredCount: 2,
     imageTag: '2.3.0',
     allowedOrigin: 'https://quiznow.jtaylorsoftware.com',
     secretName: 'QuizappApiSecrets',

@@ -34,11 +34,22 @@ export class NetworkingStack extends Stack {
       allowAllOutbound: true,
       disableInlineRules: true,
     });
-    this.albSecurityGroup.addIngressRule(
-      ec2.Peer.prefixList('pl-82a045eb'),
-      ec2.Port.tcp(80),
-      'Allow HTTP from CloudFront only'
-    );
+
+    if (props.appConfig.stage === 'prod') {
+      // In production, restrict ALB access to only CloudFront IP ranges
+      this.albSecurityGroup.addIngressRule(
+        ec2.Peer.prefixList('pl-82a045eb'),
+        ec2.Port.tcp(80),
+        'Allow HTTP from CloudFront only'
+      );
+    } else {
+      // In non-production stages, allow all inbound traffic to the ALB for testing
+      this.albSecurityGroup.addIngressRule(
+        ec2.Peer.anyIpv4(),
+        ec2.Port.tcp(80),
+        'Allow HTTP from anywhere in non-prod'
+      );
+    }
 
     this.ecsHostSecurityGroup = new ec2.SecurityGroup(this, 'EcsHostSecurityGroup', {
       vpc: this.vpc,

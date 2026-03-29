@@ -13,11 +13,15 @@ export interface EcsStackProps extends StackProps {
   vpc: ec2.Vpc;
   ecsHostSecurityGroup: ec2.SecurityGroup;
   targetGroup: elbv2.ApplicationTargetGroup;
+  desiredCount: number;
+  minHealthyPercent: number;
+  maxHealthyPercent: number;
 }
 
 export class EcsStack extends Stack {
   public readonly cluster: ecs.Cluster;
   public readonly service: ecs.Ec2Service;
+  private readonly autoScalingGroup: autoscaling.AutoScalingGroup;
 
   constructor(scope: Construct, id: string, props: EcsStackProps) {
     super(scope, id, props);
@@ -39,28 +43,57 @@ export class EcsStack extends Stack {
     );
 
     const launchTemplate = new ec2.LaunchTemplate(this, 'AsgLaunchTemplate', {
-      instanceType: new ec2.InstanceType('t3.small'),
-      machineImage: ecs.EcsOptimizedImage.amazonLinux2023(),
-      role: ecsInstanceRole,
-      userData: ec2.UserData.forLinux(),
-      securityGroup: props.ecsHostSecurityGroup,
-      requireImdsv2: true,
-    });
+        instanceType: new ec2.InstanceType('t3.small'),
+        machineImage: ecs.EcsOptimizedImage.amazonLinux2023(),
+        role: ecsInstanceRole,
+        userData: ec2.UserData.forLinux(),
+        securityGroup: props.ecsHostSecurityGroup,
+        requireImdsv2: true,
+      });
 
-    const autoScalingGroup = new autoscaling.AutoScalingGroup(this, 'ASG', {
-      vpc: props.vpc,
-      vpcSubnets: {
-        availabilityZones: props.vpc.availabilityZones,
-        subnetType: ec2.SubnetType.PUBLIC,
-      },
-      launchTemplate,
-      desiredCapacity: 2,
-      minCapacity: 2,
-      maxCapacity: 2,
-    });
+    if (props.appConfig.stage === 'prod') {
+      this.autoScalingGroup = new autoscaling.AutoScalingGroup(this, 'ASG', {
+        vpc: props.vpc,
+        vpcSubnets: {
+          availabilityZones: props.vpc.availabilityZones,
+          subnetType: ec2.SubnetType.PUBLIC,
+        },
+        launchTemplate,
+        desiredCapacity: 2,
+        minCapacity: 2,
+        maxCapacity: 2,
+      });
+    }
+    else {
+      this.autoScalingGroup = new autoscaling.AutoScalingGroup(this, 'ASG', {
+        vpc: props.vpc,
+        vpcSubnets: {
+          availabilityZones: props.vpc.availabilityZones,
+          subnetType: ec2.SubnetType.PUBLIC,
+        },
+        securityGroup: props.ecsHostSecurityGroup,
+        desiredCapacity: props.desiredCount,
+        minCapacity: 1,
+        maxCapacity: 1,
+        mixedInstancesPolicy: {
+          instancesDistribution: {
+            onDemandBaseCapacity: 0,
+            onDemandPercentageAboveBaseCapacity: 0,
+            spotAllocationStrategy: autoscaling.SpotAllocationStrategy.LOWEST_PRICE,
+          },
+          launchTemplate,
+          launchTemplateOverrides: [
+            { instanceType: new ec2.InstanceType('t3a.micro') },
+            { instanceType: new ec2.InstanceType('t3a.small') },
+            { instanceType: new ec2.InstanceType('t3.micro') },
+            { instanceType: new ec2.InstanceType('t3.small') },
+          ],
+        },
+      });
+    }
 
     const capacityProvider = new ecs.AsgCapacityProvider(this, 'AsgCapacityProvider', {
-      autoScalingGroup,
+      autoScalingGroup: this.autoScalingGroup,
       instanceWarmupPeriod: 300,
     });
     this.cluster.addAsgCapacityProvider(capacityProvider);
@@ -92,9 +125,9 @@ export class EcsStack extends Stack {
     this.service = new ecs.Ec2Service(this, 'EC2Service', {
       cluster: this.cluster,
       taskDefinition,
-      desiredCount: props.appConfig.desiredCount,
-      minHealthyPercent: 50,
-      maxHealthyPercent: 200,
+      desiredCount: props.desiredCount,
+      minHealthyPercent: props.minHealthyPercent,
+      maxHealthyPercent: props.maxHealthyPercent,
       placementConstraints: [ecs.PlacementConstraint.distinctInstances()],
       placementStrategies: [
         ecs.PlacementStrategy.spreadAcross('attribute:ecs.availability-zone'),

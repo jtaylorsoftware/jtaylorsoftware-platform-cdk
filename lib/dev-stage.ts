@@ -6,13 +6,13 @@ import { AlbStack } from './alb-stack';
 import { EcsStack } from './ecs-stack';
 import { AppConfig } from './app-config';
 
-export interface MyAppStageProps extends cdk.StageProps {
+export interface DevStageProps extends cdk.StageProps {
   appConfig: AppConfig;
 }
 
 // Define the stage
-export class MyAppStage extends Stage {
-  constructor(scope: Construct, id: string, props: MyAppStageProps) {
+export class DevStage extends Stage {
+  constructor(scope: Construct, id: string, props: DevStageProps) {
     super(scope, id, props);
 
     // Networking layer: VPC and security groups
@@ -36,6 +36,9 @@ export class MyAppStage extends Stage {
       vpc: networkingStack.vpc,
       ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
       targetGroup: albStack.targetGroup,
+      desiredCount: 1, // Use a single instance in dev for cost savings
+      minHealthyPercent: 0, // Allow all tasks to be stopped during deployment
+      maxHealthyPercent: 100, // Don't require extra capacity during deployment
     });
 
     cdk.Tags.of(this).add('project', 'jtaylorsoftware');
