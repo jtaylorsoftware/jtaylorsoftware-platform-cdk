@@ -59,7 +59,6 @@ export class EcsStack extends Stack {
           subnetType: ec2.SubnetType.PUBLIC,
         },
         launchTemplate,
-        desiredCapacity: 2,
         minCapacity: 2,
         maxCapacity: 2,
       });
@@ -72,7 +71,6 @@ export class EcsStack extends Stack {
           subnetType: ec2.SubnetType.PUBLIC,
         },
         securityGroup: props.ecsHostSecurityGroup,
-        desiredCapacity: props.desiredCount,
         minCapacity: 1,
         maxCapacity: 1,
         mixedInstancesPolicy: {
@@ -120,6 +118,13 @@ export class EcsStack extends Stack {
         JWT_SECRET: ecs.Secret.fromSecretsManager(appSecrets, 'JWT_SECRET'),
         DB_URL: ecs.Secret.fromSecretsManager(appSecrets, 'DB_URL'),
       },
+      healthCheck: {
+        command: [ "CMD-SHELL", "wget -qO- http://localhost:8080/healthcheck || exit 1" ],
+        interval: Duration.seconds(30),
+        retries: 3,
+        startPeriod: Duration.seconds(30),
+        timeout: Duration.seconds(10),
+      },
     });
 
     this.service = new ecs.Ec2Service(this, 'EC2Service', {
@@ -128,7 +133,6 @@ export class EcsStack extends Stack {
       desiredCount: props.desiredCount,
       minHealthyPercent: props.minHealthyPercent,
       maxHealthyPercent: props.maxHealthyPercent,
-      placementConstraints: [ecs.PlacementConstraint.distinctInstances()],
       placementStrategies: [
         ecs.PlacementStrategy.spreadAcross('attribute:ecs.availability-zone'),
         ecs.PlacementStrategy.spreadAcrossInstances(),

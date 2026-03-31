@@ -38,7 +38,7 @@ export class ProdStage extends Stage {
       ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
       targetGroup: albStack.targetGroup,
       desiredCount: 2,
-      minHealthyPercent: 50,
+      minHealthyPercent: 100,
       maxHealthyPercent: 200,
     });
 

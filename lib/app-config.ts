@@ -10,13 +10,13 @@ export interface AppConfig {
 export const APP_CONFIGS: Record<AppEnvironment, AppConfig> = {
   dev: {
     stage: 'dev',
-    imageTag: '2.3.0',
+    imageTag: '2.4.0',
     allowedOrigin: '*',
     secretName: 'QuizappApiSecretsDev',
   },
   prod: {
     stage: 'prod',
-    imageTag: '2.3.0',
+    imageTag: '2.4.0',
     allowedOrigin: 'https://quiznow.jtaylorsoftware.com',
     secretName: 'QuizappApiSecrets',
   },
