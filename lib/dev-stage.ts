@@ -35,10 +35,12 @@ export class DevStage extends Stage {
       appConfig: props.appConfig,
       vpc: networkingStack.vpc,
       ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
-      targetGroup: albStack.targetGroup,
+      apiTargetGroup: albStack.apiTargetGroup,
+      portfolioTargetGroup: albStack.portfolioTargetGroup,
       desiredCount: 1, // Use a single instance in dev for cost savings
       minHealthyPercent: 0, // Allow all tasks to be stopped during deployment
       maxHealthyPercent: 100, // Don't require extra capacity during deployment
+      portfolioImageTag: 'latest', // TODO
     });
 
     cdk.Tags.of(this).add('project', 'jtaylorsoftware');

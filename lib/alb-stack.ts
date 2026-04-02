@@ -14,7 +14,8 @@ export interface AlbStackProps extends StackProps {
 export class AlbStack extends Stack {
   public readonly loadBalancer: elbv2.ApplicationLoadBalancer;
   public readonly listener: elbv2.ApplicationListener;
-  public readonly targetGroup: elbv2.ApplicationTargetGroup;
+  public readonly apiTargetGroup: elbv2.ApplicationTargetGroup;
+  public readonly portfolioTargetGroup: elbv2.ApplicationTargetGroup;
 
   constructor(scope: Construct, id: string, props: AlbStackProps) {
     super(scope, id, props);
@@ -30,13 +31,41 @@ export class AlbStack extends Stack {
       open: props.appConfig.stage === 'dev', // Open to all in dev, restrict in prod
     });
 
-    this.targetGroup = new elbv2.ApplicationTargetGroup(this, 'TargetGroup', {
+    this.apiTargetGroup = new elbv2.ApplicationTargetGroup(this, 'ApiTargetGroup', {
       vpc: props.vpc,
       port: 8080,
     });
 
-    this.listener.addTargetGroups('ForwardToEcs', {
-      targetGroups: [this.targetGroup],
+    this.portfolioTargetGroup = new elbv2.ApplicationTargetGroup(this, 'PortfolioTargetGroup', {
+      vpc: props.vpc,
+      port: 3000,
+      protocol: elbv2.ApplicationProtocol.HTTP,
+    });
+
+    // Default action for unmatched hosts
+    this.listener.addAction('Default404', {
+      action: elbv2.ListenerAction.fixedResponse(404, {
+        contentType: 'text/plain',
+        messageBody: 'Host not configured',
+      }),
+    });
+
+    // quizapp.jtaylorsoftware.com -> QuizAppApi TG
+    this.listener.addTargetGroups('QuizAppHostRule', {
+      priority: 10,
+      conditions: [
+        elbv2.ListenerCondition.hostHeaders(['quizapp.jtaylorsoftware.com']),
+      ],
+      targetGroups: [this.apiTargetGroup],
+    });
+
+    // jtaylorsoftware.com (+ www) -> Portfolio TG
+    this.listener.addTargetGroups('PortfolioHostRule', {
+      priority: 20,
+      conditions: [
+        elbv2.ListenerCondition.hostHeaders(['jtaylorsoftware.com']),
+      ],
+      targetGroups: [this.portfolioTargetGroup],
     });
   }
 }

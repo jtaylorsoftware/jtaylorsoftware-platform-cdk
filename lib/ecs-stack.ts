@@ -12,10 +12,12 @@ export interface EcsStackProps extends StackProps {
   appConfig: AppConfig;
   vpc: ec2.Vpc;
   ecsHostSecurityGroup: ec2.SecurityGroup;
-  targetGroup: elbv2.ApplicationTargetGroup;
+  apiTargetGroup: elbv2.ApplicationTargetGroup;
+  portfolioTargetGroup: elbv2.ApplicationTargetGroup;
   desiredCount: number;
   minHealthyPercent: number;
   maxHealthyPercent: number;
+  portfolioImageTag: string;
 }
 
 export class EcsStack extends Stack {
@@ -96,7 +98,20 @@ export class EcsStack extends Stack {
     });
     this.cluster.addAsgCapacityProvider(capacityProvider);
 
-    const taskDefinition = new ecs.Ec2TaskDefinition(this, 'TaskDef');
+    const taskRole = new iam.Role(this, 'TaskRole', {
+      assumedBy: new iam.ServicePrincipal('ecs-tasks.amazonaws.com'),
+    });
+
+    taskRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:GetObject'],
+        resources: ['arn:aws:s3:::jtaylorsoftware.com/*'],
+      })
+    );
+
+    const taskDefinition = new ecs.Ec2TaskDefinition(this, 'TaskDef', {
+      taskRole,
+    });
 
     const appSecrets = secretsmanager.Secret.fromSecretNameV2(
       this,
@@ -127,6 +142,22 @@ export class EcsStack extends Stack {
       },
     });
 
+    taskDefinition.addContainer('Portfolio', {
+      image: ecs.ContainerImage.fromRegistry(
+        props.portfolioImageTag
+      ),
+      memoryReservationMiB: 256,
+      portMappings: [{ containerPort: 3000 }],
+      logging: ecs.LogDrivers.awsLogs({ streamPrefix: 'portfolio' }),
+      healthCheck: {
+        command: [ "CMD-SHELL", "curl -f http://localhost:3000/ || exit 1" ],
+        interval: Duration.seconds(30),
+        retries: 3,
+        startPeriod: Duration.seconds(30),
+        timeout: Duration.seconds(10),
+      },
+    });
+
     this.service = new ecs.Ec2Service(this, 'EC2Service', {
       cluster: this.cluster,
       taskDefinition,
@@ -146,7 +177,7 @@ export class EcsStack extends Stack {
     });
 
     // Register ECS service with ALB target group
-    props.targetGroup.addTarget(
+    props.apiTargetGroup.addTarget(
       this.service.loadBalancerTarget({
         containerName: 'QuizAppApi',
         containerPort: 8080,
@@ -154,8 +185,21 @@ export class EcsStack extends Stack {
     );
 
     // Configure health checks on the target group
-    props.targetGroup.configureHealthCheck({
+    props.apiTargetGroup.configureHealthCheck({
       path: '/healthcheck',
+      interval: Duration.seconds(30),
+    });
+
+    // Register the portfolio target group
+    props.portfolioTargetGroup.addTarget(
+      this.service.loadBalancerTarget({
+        containerName: 'Portfolio',
+        containerPort: 3000,
+      })
+    );
+
+    props.portfolioTargetGroup.configureHealthCheck({
+      path: '/',
       interval: Duration.seconds(30),
     });
   }

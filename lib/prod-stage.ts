@@ -36,10 +36,12 @@ export class ProdStage extends Stage {
       appConfig: props.appConfig,
       vpc: networkingStack.vpc,
       ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
-      targetGroup: albStack.targetGroup,
+      apiTargetGroup: albStack.apiTargetGroup,
+      portfolioTargetGroup: albStack.portfolioTargetGroup,
       desiredCount: 2,
       minHealthyPercent: 100,
       maxHealthyPercent: 200,
+      portfolioImageTag: `${process.env.CDK_DEFAULT_ACCOUNT}.dkr.ecr.${process.env.CDK_DEFAULT_REGION}.amazonaws.com/jtaylorsoftware/jtaylorsoftware.com:1.0.0`,
     });
 
     // Add VPC Origin Endpoint stack for CloudFront integration in production

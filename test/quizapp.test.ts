@@ -64,9 +64,13 @@ describe('AlbStack', () => {
   });
 
   test('creates a target group on port 8080', () => {
-    template.resourceCountIs('AWS::ElasticLoadBalancingV2::TargetGroup', 1);
+    template.resourceCountIs('AWS::ElasticLoadBalancingV2::TargetGroup', 2);
     template.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
       Port: 8080,
+      Protocol: 'HTTP',
+    });
+    template.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
+      Port: 3000,
       Protocol: 'HTTP',
     });
   });
@@ -84,10 +88,12 @@ describe('EcsStack', () => {
     appConfig,
     vpc: networking.vpc,
     ecsHostSecurityGroup: networking.ecsHostSecurityGroup,
-    targetGroup: albStack.targetGroup,
+    apiTargetGroup: albStack.apiTargetGroup,
+    portfolioTargetGroup: albStack.portfolioTargetGroup,
     desiredCount: 2,
     minHealthyPercent: 100,
     maxHealthyPercent: 200,
+    portfolioImageTag: 'portfolio-image:latest',
   });
   const template = Template.fromStack(stack);
 
@@ -132,6 +138,11 @@ describe('EcsStack', () => {
           Image: `ghcr.io/jtaylorsoftware/quizapp-api:${appConfig.imageTag}`,
           MemoryReservation: 256,
           PortMappings: [{ ContainerPort: 8080, Protocol: 'tcp' }],
+        },
+        {
+          Image: 'portfolio-image:latest',
+          MemoryReservation: 256,
+          PortMappings: [{ ContainerPort: 3000, Protocol: 'tcp' }],
         },
       ],
     });
