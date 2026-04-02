@@ -6,7 +6,7 @@ import { APP_CONFIGS } from '../lib/app-config';
 const app = new cdk.App();
 
 const deploymentEnv = {
-  account: '000000000000',
+  account: process.env.CDK_DEPLOY_ACCOUNT ?? process.env.CDK_DEFAULT_ACCOUNT,
   region: 'us-west-2',
 };
 

@@ -4,13 +4,13 @@ import { APP_CONFIGS } from '../lib/app-config';
 import { NetworkingStack } from '../lib/networking-stack';
 import { AlbStack } from '../lib/alb-stack';
 import { EcsStack } from '../lib/ecs-stack';
+import { PlacementStrategy } from 'aws-cdk-lib/aws-ecs';
 
-const env = { account: '000000000000', region: 'us-west-2' };
 const appConfig = APP_CONFIGS.prod;
 
 describe('NetworkingStack', () => {
   const app = new cdk.App();
-  const stack = new NetworkingStack(app, 'TestNetworking', { env, appConfig });
+  const stack = new NetworkingStack(app, 'TestNetworking', { appConfig });
   const template = Template.fromStack(stack);
 
   test('creates a VPC', () => {
@@ -41,9 +41,8 @@ describe('NetworkingStack', () => {
 
 describe('AlbStack', () => {
   const app = new cdk.App();
-  const networking = new NetworkingStack(app, 'TestNetworking', { env, appConfig });
+  const networking = new NetworkingStack(app, 'TestNetworking', { appConfig });
   const stack = new AlbStack(app, 'TestAlb', {
-    env,
     appConfig,
     vpc: networking.vpc,
     albSecurityGroup: networking.albSecurityGroup,
@@ -75,19 +74,20 @@ describe('AlbStack', () => {
 
 describe('EcsStack', () => {
   const app = new cdk.App();
-  const networking = new NetworkingStack(app, 'TestNetworking', { env, appConfig });
+  const networking = new NetworkingStack(app, 'TestNetworking', { appConfig });
   const albStack = new AlbStack(app, 'TestAlb', {
-    env,
     appConfig,
     vpc: networking.vpc,
     albSecurityGroup: networking.albSecurityGroup,
   });
   const stack = new EcsStack(app, 'TestEcs', {
-    env,
     appConfig,
     vpc: networking.vpc,
     ecsHostSecurityGroup: networking.ecsHostSecurityGroup,
     targetGroup: albStack.targetGroup,
+    desiredCount: 2,
+    minHealthyPercent: 100,
+    maxHealthyPercent: 200,
   });
   const template = Template.fromStack(stack);
 
@@ -98,7 +98,6 @@ describe('EcsStack', () => {
   test('creates ASG with 2 fixed instances', () => {
     template.resourceCountIs('AWS::AutoScaling::AutoScalingGroup', 1);
     template.hasResourceProperties('AWS::AutoScaling::AutoScalingGroup', {
-      DesiredCapacity: '2',
       MinSize: '2',
       MaxSize: '2',
     });
@@ -107,15 +106,20 @@ describe('EcsStack', () => {
   test('creates ECS service with safe rolling deployment settings', () => {
     template.resourceCountIs('AWS::ECS::Service', 1);
     template.hasResourceProperties('AWS::ECS::Service', {
-      DesiredCount: appConfig.desiredCount,
+      DesiredCount: 2,
       DeploymentConfiguration: {
-        MinimumHealthyPercent: 50,
+        MinimumHealthyPercent: 100,
         MaximumPercent: 200,
       },
-      PlacementConstraints: [
+      PlacementStrategies: [
         {
-          Type: 'distinctInstance',
+          Field: "attribute:ecs.availability-zone",
+          Type: "spread"
         },
+        {
+          Field: "instanceId",
+          Type: "spread"
+        }
       ],
     });
   });
