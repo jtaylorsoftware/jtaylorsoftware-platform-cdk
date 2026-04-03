@@ -7,6 +7,7 @@ import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import { Duration, Stack, StackProps, Tags } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { AppConfig } from './app-config';
+import { IRepository } from 'aws-cdk-lib/aws-ecr';
 
 export interface EcsStackProps extends StackProps {
   appConfig: AppConfig;
@@ -17,6 +18,7 @@ export interface EcsStackProps extends StackProps {
   desiredCount: number;
   minHealthyPercent: number;
   maxHealthyPercent: number;
+  portfolioImageRepository: IRepository;
   portfolioImageTag: string;
 }
 
@@ -143,7 +145,8 @@ export class EcsStack extends Stack {
     });
 
     taskDefinition.addContainer('Portfolio', {
-      image: ecs.ContainerImage.fromRegistry(
+      image: ecs.ContainerImage.fromEcrRepository(
+        props.portfolioImageRepository,
         props.portfolioImageTag
       ),
       memoryReservationMiB: 256,

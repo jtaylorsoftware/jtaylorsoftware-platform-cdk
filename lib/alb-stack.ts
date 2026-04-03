@@ -50,11 +50,11 @@ export class AlbStack extends Stack {
       }),
     });
 
-    // quizapp.jtaylorsoftware.com -> QuizAppApi TG
+    // quiznow.jtaylorsoftware.com -> QuizAppApi TG
     this.listener.addTargetGroups('QuizAppHostRule', {
       priority: 10,
       conditions: [
-        elbv2.ListenerCondition.hostHeaders(['quizapp.jtaylorsoftware.com']),
+        elbv2.ListenerCondition.hostHeaders(['quiznow.jtaylorsoftware.com']),
       ],
       targetGroups: [this.apiTargetGroup],
     });

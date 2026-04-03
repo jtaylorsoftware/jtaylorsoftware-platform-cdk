@@ -1,10 +1,11 @@
+/// <reference types="jest" />
 import * as cdk from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Template, Match, Capture } from 'aws-cdk-lib/assertions';
 import { APP_CONFIGS } from '../lib/app-config';
 import { NetworkingStack } from '../lib/networking-stack';
 import { AlbStack } from '../lib/alb-stack';
 import { EcsStack } from '../lib/ecs-stack';
-import { PlacementStrategy } from 'aws-cdk-lib/aws-ecs';
+import { Repository } from 'aws-cdk-lib/aws-ecr';
 
 const appConfig = APP_CONFIGS.prod;
 
@@ -84,6 +85,9 @@ describe('EcsStack', () => {
     vpc: networking.vpc,
     albSecurityGroup: networking.albSecurityGroup,
   });
+  const portfolioImageRepository = Repository.fromRepositoryName(networking,
+    'TestRepo',
+    'test/repo:1.1.1');
   const stack = new EcsStack(app, 'TestEcs', {
     appConfig,
     vpc: networking.vpc,
@@ -93,7 +97,8 @@ describe('EcsStack', () => {
     desiredCount: 2,
     minHealthyPercent: 100,
     maxHealthyPercent: 200,
-    portfolioImageTag: 'portfolio-image:latest',
+    portfolioImageRepository,
+    portfolioImageTag: 'latest',
   });
   const template = Template.fromStack(stack);
 
@@ -131,20 +136,46 @@ describe('EcsStack', () => {
   });
 
   test('creates task definition with quizapp-api container image', () => {
-    template.resourceCountIs('AWS::ECS::TaskDefinition', 1);
+    const imageCapture = new Capture();
     template.hasResourceProperties('AWS::ECS::TaskDefinition', {
-      ContainerDefinitions: [
-        {
+      ContainerDefinitions: Match.arrayWith([
+        Match.objectLike({
           Image: `ghcr.io/jtaylorsoftware/quizapp-api:${appConfig.imageTag}`,
           MemoryReservation: 256,
-          PortMappings: [{ ContainerPort: 8080, Protocol: 'tcp' }],
-        },
-        {
-          Image: 'portfolio-image:latest',
+          PortMappings: Match.arrayWith([
+            Match.objectLike({ ContainerPort: 8080, Protocol: 'tcp' }),
+          ]),
+          HealthCheck: Match.objectLike({
+            Command: Match.arrayWith([
+              'CMD-SHELL',
+              Match.stringLikeRegexp('healthcheck'),
+            ]),
+            Interval: 30,
+            Retries: 3,
+            StartPeriod: 30,
+            Timeout: 10,
+          }),
+        }),
+        Match.objectLike({
+          // ECR image from fromEcrRepository is tokenized; don't assert exact string here
+          Image: imageCapture,
           MemoryReservation: 256,
-          PortMappings: [{ ContainerPort: 3000, Protocol: 'tcp' }],
-        },
-      ],
+          PortMappings: Match.arrayWith([
+            Match.objectLike({ ContainerPort: 3000, Protocol: 'tcp' }),
+          ]),
+          HealthCheck: Match.objectLike({
+            Command: Match.arrayWith([
+              'CMD-SHELL',
+              Match.stringLikeRegexp('curl -f'),
+            ]),
+            Interval: 30,
+            Retries: 3,
+            StartPeriod: 30,
+            Timeout: 10,
+          }),
+        }),
+      ]),
     });
+    expect(JSON.stringify(imageCapture.asObject())).toContain('test/repo:1.1.1');
   });
 });

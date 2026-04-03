@@ -6,6 +6,7 @@ import { AlbStack } from './alb-stack';
 import { EcsStack } from './ecs-stack';
 import { AppConfig } from './app-config';
 import { VpcEndpointStack } from './vpc-endpoint-stack';
+import { Repository } from 'aws-cdk-lib/aws-ecr';
 
 export interface ProdStageProps extends cdk.StageProps {
   appConfig: AppConfig;
@@ -30,6 +31,10 @@ export class ProdStage extends Stage {
       albSecurityGroup: networkingStack.albSecurityGroup,
     });
 
+    const portfolioImageRepository = Repository.fromRepositoryName(this,
+      'PortfolioRepo',
+      'jtaylorsoftware/jtaylorsoftware.com');
+
     // ECS layer: Cluster, task definition, and service
     new EcsStack(this, 'ecs', {
       env: props.env,
@@ -41,7 +46,8 @@ export class ProdStage extends Stage {
       desiredCount: 2,
       minHealthyPercent: 100,
       maxHealthyPercent: 200,
-      portfolioImageTag: `${process.env.CDK_DEFAULT_ACCOUNT}.dkr.ecr.${process.env.CDK_DEFAULT_REGION}.amazonaws.com/jtaylorsoftware/jtaylorsoftware.com:1.0.0`,
+      portfolioImageRepository,
+      portfolioImageTag: '1.0.0',
     });
 
     // Add VPC Origin Endpoint stack for CloudFront integration in production
