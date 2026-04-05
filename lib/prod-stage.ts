@@ -3,10 +3,11 @@ import { Construct } from 'constructs';
 import { Stage } from 'aws-cdk-lib';
 import { NetworkingStack } from './networking-stack';
 import { AlbStack } from './alb-stack';
-import { EcsStack } from './ecs-stack';
+import { EcsStack } from './ecs-cluster-stack';
 import { AppConfig } from './app-config';
 import { VpcEndpointStack } from './vpc-endpoint-stack';
-import { Repository } from 'aws-cdk-lib/aws-ecr';
+import { QuizAppServiceStack } from './quizapp-service-stack';
+import { PortfolioServiceStack } from './portfolio-service-stack';
 
 export interface ProdStageProps extends cdk.StageProps {
   appConfig: AppConfig;
@@ -31,23 +32,40 @@ export class ProdStage extends Stage {
       albSecurityGroup: networkingStack.albSecurityGroup,
     });
 
-    const portfolioImageRepository = Repository.fromRepositoryName(this,
-      'PortfolioRepo',
-      'jtaylorsoftware/jtaylorsoftware.com');
-
     // ECS layer: Cluster, task definition, and service
-    new EcsStack(this, 'ecs', {
+    const ecsStack = new EcsStack(this, 'ecs', {
       env: props.env,
       appConfig: props.appConfig,
       vpc: networkingStack.vpc,
       ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
-      apiTargetGroup: albStack.apiTargetGroup,
+      minCapacity: 2,
+      maxCapacity: 2
+    });
+
+    new QuizAppServiceStack(this, 'quizapp-service', {
+      env: props.env,
+      appConfig: props.appConfig,
+      vpc: networkingStack.vpc,
+      cluster: ecsStack.cluster,
+      capacityProvider: ecsStack.capacityProvider,
+      ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
+      quizAppTargetGroup: albStack.quizAppTargetGroup,
+      desiredCount: 2,
+      minHealthyPercent: 50,
+      maxHealthyPercent: 200,
+    });
+
+    new PortfolioServiceStack(this, 'portfolio-service', {
+      env: props.env,
+      appConfig: props.appConfig,
+      vpc: networkingStack.vpc,
+      cluster: ecsStack.cluster,
+      capacityProvider: ecsStack.capacityProvider,
+      ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
       portfolioTargetGroup: albStack.portfolioTargetGroup,
       desiredCount: 2,
-      minHealthyPercent: 100,
+      minHealthyPercent: 50,
       maxHealthyPercent: 200,
-      portfolioImageRepository,
-      portfolioImageTag: '1.0.0',
     });
 
     // Add VPC Origin Endpoint stack for CloudFront integration in production

@@ -3,8 +3,10 @@ import { Construct } from 'constructs';
 import { Stage } from 'aws-cdk-lib';
 import { NetworkingStack } from './networking-stack';
 import { AlbStack } from './alb-stack';
-import { EcsStack } from './ecs-stack';
+import { EcsStack } from './ecs-cluster-stack';
 import { AppConfig } from './app-config';
+import { QuizAppServiceStack } from './quizapp-service-stack';
+import { PortfolioServiceStack } from './portfolio-service-stack';
 
 export interface DevStageProps extends cdk.StageProps {
   appConfig: AppConfig;
@@ -30,17 +32,39 @@ export class DevStage extends Stage {
     });
 
     // ECS layer: Cluster, task definition, and service
-    new EcsStack(this, 'ecs', {
+    const ecsStack = new EcsStack(this, 'ecs', {
       env: props.env,
       appConfig: props.appConfig,
       vpc: networkingStack.vpc,
       ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
-      apiTargetGroup: albStack.apiTargetGroup,
+      minCapacity: 2,
+      maxCapacity: 2
+    });
+
+    new QuizAppServiceStack(this, 'quizapp-service', {
+      env: props.env,
+      appConfig: props.appConfig,
+      vpc: networkingStack.vpc,
+      cluster: ecsStack.cluster,
+      capacityProvider: ecsStack.capacityProvider,
+      ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
+      quizAppTargetGroup: albStack.quizAppTargetGroup,
+      desiredCount: 2,
+      minHealthyPercent: 50,
+      maxHealthyPercent: 200,
+    });
+
+    new PortfolioServiceStack(this, 'portfolio-service', {
+      env: props.env,
+      appConfig: props.appConfig,
+      vpc: networkingStack.vpc,
+      cluster: ecsStack.cluster,
+      capacityProvider: ecsStack.capacityProvider,
+      ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
       portfolioTargetGroup: albStack.portfolioTargetGroup,
-      desiredCount: 1, // Use a single instance in dev for cost savings
-      minHealthyPercent: 0, // Allow all tasks to be stopped during deployment
-      maxHealthyPercent: 100, // Don't require extra capacity during deployment
-      portfolioImageTag: 'latest', // TODO
+      desiredCount: 2,
+      minHealthyPercent: 50,
+      maxHealthyPercent: 200,
     });
 
     cdk.Tags.of(this).add('project', 'jtaylorsoftware');

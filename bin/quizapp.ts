@@ -17,3 +17,7 @@ new ProdStage(app, 'jtaylorsoftware-prod', {
   appConfig,
 });
 
+new ProdStage(app, 'jtaylorsoftware-prod-v2', {
+  env: deploymentEnv,
+  appConfig,
+});

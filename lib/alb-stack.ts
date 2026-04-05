@@ -14,7 +14,7 @@ export interface AlbStackProps extends StackProps {
 export class AlbStack extends Stack {
   public readonly loadBalancer: elbv2.ApplicationLoadBalancer;
   public readonly listener: elbv2.ApplicationListener;
-  public readonly apiTargetGroup: elbv2.ApplicationTargetGroup;
+  public readonly quizAppTargetGroup: elbv2.ApplicationTargetGroup;
   public readonly portfolioTargetGroup: elbv2.ApplicationTargetGroup;
 
   constructor(scope: Construct, id: string, props: AlbStackProps) {
@@ -31,7 +31,7 @@ export class AlbStack extends Stack {
       open: props.appConfig.stage === 'dev', // Open to all in dev, restrict in prod
     });
 
-    this.apiTargetGroup = new elbv2.ApplicationTargetGroup(this, 'ApiTargetGroup', {
+    this.quizAppTargetGroup = new elbv2.ApplicationTargetGroup(this, 'QuizAppTargetGroup', {
       vpc: props.vpc,
       port: 8080,
     });
@@ -56,7 +56,7 @@ export class AlbStack extends Stack {
       conditions: [
         elbv2.ListenerCondition.hostHeaders(['quiznow.jtaylorsoftware.com']),
       ],
-      targetGroups: [this.apiTargetGroup],
+      targetGroups: [this.quizAppTargetGroup],
     });
 
     // jtaylorsoftware.com (+ www) -> Portfolio TG
