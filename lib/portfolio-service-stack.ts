@@ -47,7 +47,7 @@ export class PortfolioServiceStack extends Stack {
     portfolioTask.addContainer('Portfolio', {
       image: ecs.ContainerImage.fromEcrRepository(
         portfolioImageRepository,
-        '1.0.0'
+        '1.1.0'
       ),
       memoryReservationMiB: 256,
       portMappings: [{ containerPort: 3000 }],
