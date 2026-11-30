@@ -7,7 +7,6 @@ import { EcsStack } from './ecs-cluster-stack';
 import { AppConfig } from './app-config';
 import { VpcEndpointStack } from './vpc-endpoint-stack';
 import { QuizAppServiceStack } from './quizapp-service-stack';
-import { PortfolioServiceStack } from './portfolio-service-stack';
 
 export interface ProdStageProps extends cdk.StageProps {
   appConfig: AppConfig;
@@ -50,19 +49,6 @@ export class ProdStage extends Stage {
       capacityProvider: ecsStack.capacityProvider,
       ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
       quizAppTargetGroup: albStack.quizAppTargetGroup,
-      desiredCount: 2,
-      minHealthyPercent: 50,
-      maxHealthyPercent: 200,
-    });
-
-    new PortfolioServiceStack(this, 'portfolio-service', {
-      env: props.env,
-      appConfig: props.appConfig,
-      vpc: networkingStack.vpc,
-      cluster: ecsStack.cluster,
-      capacityProvider: ecsStack.capacityProvider,
-      ecsHostSecurityGroup: networkingStack.ecsHostSecurityGroup,
-      portfolioTargetGroup: albStack.portfolioTargetGroup,
       desiredCount: 2,
       minHealthyPercent: 50,
       maxHealthyPercent: 200,

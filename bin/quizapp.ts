@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import * as cdk from 'aws-cdk-lib';
+import { DevStage } from '../lib/dev-stage';
 import { ProdStage } from '../lib/prod-stage';
 import { APP_CONFIGS } from '../lib/app-config';
 
@@ -10,14 +11,12 @@ const deploymentEnv = {
   region: 'us-west-2',
 };
 
-const appConfig = APP_CONFIGS.prod;
-
-new ProdStage(app, 'jtaylorsoftware-prod', {
+new DevStage(app, 'jtaylorsoftware-dev', {
   env: deploymentEnv,
-  appConfig,
+  appConfig: APP_CONFIGS.dev,
 });
 
 new ProdStage(app, 'jtaylorsoftware-prod-v2', {
   env: deploymentEnv,
-  appConfig,
+  appConfig: APP_CONFIGS.prod,
 });

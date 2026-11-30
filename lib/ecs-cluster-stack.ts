@@ -66,7 +66,6 @@ export class EcsStack extends Stack {
           availabilityZones: props.vpc.availabilityZones,
           subnetType: ec2.SubnetType.PUBLIC,
         },
-        securityGroup: props.ecsHostSecurityGroup,
         minCapacity: props.minCapacity,
         maxCapacity: props.maxCapacity,
         mixedInstancesPolicy: {

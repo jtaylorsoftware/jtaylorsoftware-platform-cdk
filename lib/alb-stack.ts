@@ -1,7 +1,6 @@
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
-import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
-import { CfnOutput, Stack, StackProps, Tags } from 'aws-cdk-lib';
+import { Duration, Stack, StackProps } from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import { AppConfig } from './app-config';
 
@@ -15,7 +14,6 @@ export class AlbStack extends Stack {
   public readonly loadBalancer: elbv2.ApplicationLoadBalancer;
   public readonly listener: elbv2.ApplicationListener;
   public readonly quizAppTargetGroup: elbv2.ApplicationTargetGroup;
-  public readonly portfolioTargetGroup: elbv2.ApplicationTargetGroup;
 
   constructor(scope: Construct, id: string, props: AlbStackProps) {
     super(scope, id, props);
@@ -31,15 +29,14 @@ export class AlbStack extends Stack {
       open: props.appConfig.stage === 'dev', // Open to all in dev, restrict in prod
     });
 
+    const deregistrationDelay = props.appConfig.stage === 'dev'
+      ? Duration.seconds(5)
+      : Duration.seconds(30);
+
     this.quizAppTargetGroup = new elbv2.ApplicationTargetGroup(this, 'QuizAppTargetGroup', {
       vpc: props.vpc,
       port: 8080,
-    });
-
-    this.portfolioTargetGroup = new elbv2.ApplicationTargetGroup(this, 'PortfolioTargetGroup', {
-      vpc: props.vpc,
-      port: 3000,
-      protocol: elbv2.ApplicationProtocol.HTTP,
+      deregistrationDelay
     });
 
     // Default action for unmatched hosts
@@ -57,15 +54,6 @@ export class AlbStack extends Stack {
         elbv2.ListenerCondition.hostHeaders(['quiznow.jtaylorsoftware.com']),
       ],
       targetGroups: [this.quizAppTargetGroup],
-    });
-
-    // jtaylorsoftware.com (+ www) -> Portfolio TG
-    this.listener.addTargetGroups('PortfolioHostRule', {
-      priority: 20,
-      conditions: [
-        elbv2.ListenerCondition.hostHeaders(['jtaylorsoftware.com']),
-      ],
-      targetGroups: [this.portfolioTargetGroup],
     });
   }
 }

@@ -56,6 +56,7 @@ export class QuizAppServiceStack extends Stack {
     });
 
     this.service = new ecs.Ec2Service(this, 'EC2Service', {
+      circuitBreaker: { rollback: true },
       cluster: props.cluster,
       taskDefinition: quizAppTask,
       desiredCount: props.desiredCount,
@@ -83,7 +84,8 @@ export class QuizAppServiceStack extends Stack {
     // quizapp-api has a dedicated healthcheck endpoint
     props.quizAppTargetGroup.configureHealthCheck({
       path: '/healthcheck',
-      interval: Duration.seconds(30),
+      interval: Duration.seconds(10),
+      healthyThresholdCount: 2
     });
   }
 }

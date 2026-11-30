@@ -4,10 +4,8 @@ import { APP_CONFIGS } from '../lib/app-config';
 import { NetworkingStack } from '../lib/networking-stack';
 import { AlbStack } from '../lib/alb-stack';
 import { EcsStack } from '../lib/ecs-cluster-stack';
-import { Repository } from 'aws-cdk-lib/aws-ecr';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
-import { PortfolioServiceStack } from '../lib/portfolio-service-stack';
 import { QuizAppServiceStack } from '../lib/quizapp-service-stack';
 
 const appConfig = APP_CONFIGS.prod;
@@ -68,14 +66,18 @@ describe('AlbStack', () => {
   });
 
   test('creates a target group on port 8080', () => {
-    template.resourceCountIs('AWS::ElasticLoadBalancingV2::TargetGroup', 2);
+    template.resourceCountIs('AWS::ElasticLoadBalancingV2::TargetGroup', 1);
     template.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
       Port: 8080,
       Protocol: 'HTTP',
     });
+  });
+
+  test('uses a 30s deregistration delay in prod', () => {
     template.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
-      Port: 3000,
-      Protocol: 'HTTP',
+      TargetGroupAttributes: Match.arrayWith([
+        { Key: 'deregistration_delay.timeout_seconds', Value: '30' },
+      ]),
     });
   });
 });
@@ -112,88 +114,6 @@ describe('EcsStack', () => {
         InstanceType: 't3.small',
         ImageId: { Ref: Match.stringLikeRegexp('SsmParameterValueawsserviceecsoptimizedamiamazonlinux2023') },
       },
-    });
-  });
-});
-
-describe('PortfolioServiceStack', () => {
-  const app = new cdk.App();
-  const testDependenciesStack = new cdk.Stack(app, 'TestDependencies');
-  const vpc = new ec2.Vpc(testDependenciesStack, 'TestVpc', { maxAzs: 2 });
-  const securityGroup = new ec2.SecurityGroup(testDependenciesStack, 'TestSG', { vpc });
-  const cluster = new ecs.Cluster(testDependenciesStack, 'TestCluster', { vpc });
-  const capacityProvider = new ecs.AsgCapacityProvider(testDependenciesStack, 'TestCapacityProvider', {
-    autoScalingGroup: new cdk.aws_autoscaling.AutoScalingGroup(testDependenciesStack, 'TestASG', {
-      vpc,
-      instanceType: new ec2.InstanceType('t3.small'),
-      machineImage: ecs.EcsOptimizedImage.amazonLinux2023(),
-      minCapacity: 2,
-      maxCapacity: 2,
-    }),
-  });
-  const targetGroup = new cdk.aws_elasticloadbalancingv2.ApplicationTargetGroup(testDependenciesStack, 'TestTargetGroup', {
-    vpc,
-    port: 3000,
-    protocol: cdk.aws_elasticloadbalancingv2.ApplicationProtocol.HTTP,
-  });
-  const stack = new PortfolioServiceStack(app, 'TestPortfolioService', {
-    appConfig,
-    vpc,
-    cluster,
-    capacityProvider,
-    ecsHostSecurityGroup: securityGroup,
-    portfolioTargetGroup: targetGroup,
-    desiredCount: 2,
-    minHealthyPercent: 50,
-    maxHealthyPercent: 200,
-  });
-
-  cluster.addAsgCapacityProvider(capacityProvider);
-  const template = Template.fromStack(stack);
-
-  test('creates ECS service with safe rolling deployment settings', () => {
-    template.resourceCountIs('AWS::ECS::Service', 1);
-    template.hasResourceProperties('AWS::ECS::Service', {
-      DesiredCount: 2,
-      DeploymentConfiguration: {
-        MinimumHealthyPercent: 50,
-        MaximumPercent: 200,
-      },
-      PlacementStrategies: [
-        {
-          Field: "attribute:ecs.availability-zone",
-          Type: "spread"
-        },
-        {
-          Field: "instanceId",
-          Type: "spread"
-        }
-      ],
-    });
-  });
-
-  test('creates task definition with portfolio service container image', () => {
-    const imageCapture = new Capture();
-    template.hasResourceProperties('AWS::ECS::TaskDefinition', {
-      ContainerDefinitions: Match.arrayWith([
-        Match.objectLike({
-          Image: imageCapture,
-          MemoryReservation: 256,
-          PortMappings: Match.arrayWith([
-            Match.objectLike({ ContainerPort: 3000, Protocol: 'tcp' }),
-          ]),
-          HealthCheck: Match.objectLike({
-            Command: Match.arrayWith([
-              'CMD-SHELL',
-              Match.stringLikeRegexp('curl -f'),
-            ]),
-            Interval: 30,
-            Retries: 3,
-            StartPeriod: 30,
-            Timeout: 10,
-          }),
-        }),
-      ]),
     });
   });
 });
