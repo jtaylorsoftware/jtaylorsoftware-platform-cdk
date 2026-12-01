@@ -1,6 +1,10 @@
 import type { Config } from 'jest';
 
-const config: Config= {
+/**
+ * Jest config for the CDK template tests in test/. ts-jest compiles TypeScript
+ * on the fly; jest-autoclean removes the temp synth output CDK writes per test.
+ */
+const config: Config = {
   testEnvironment: 'node',
   roots: ['<rootDir>/test'],
   testMatch: ['**/*.test.ts'],
