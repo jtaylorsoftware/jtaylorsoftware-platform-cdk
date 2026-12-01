@@ -38,7 +38,7 @@ Branch on `platform.ingress` for anything that differs between CloudFront and di
 - **Copy, don't edit, in app repos.** Copy this folder to `infra/lib/platform-client/` and put this header at the top of each copied `.ts` file:
 
   ```ts
-  // Copied from the platform repo (github.com/jtaylorsoftware/quizapp-api-cdk-stack), platform-client/ @ <commit>. Edit there, not here.
+  // Copied from the platform repo (github.com/jtaylorsoftware/jtaylorsoftware-platform-cdk), platform-client/ @ <commit>. Edit there, not here.
   ```
 
 - **Both sides are tested here.** `test/platform.test.ts` checks the platform publishes every name, and `test/platform-client.test.ts` checks the client only reads published names.
